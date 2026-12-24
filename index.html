@@ -93,6 +93,18 @@ tbody tr:hover td{background:var(--bs)}
  .grid{grid-template-columns:1fr}
  .bar label{flex:1 1 40%}.bar select,.bar input{flex:1;min-width:0;width:100%}
 }
+
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 8px}
+.seg{display:inline-flex;border:1px solid var(--ln);border-radius:22px;padding:2px;background:var(--bg)}
+.seg button{border:0;background:none;color:var(--mu);font-size:12.5px;padding:3px 14px;border-radius:20px;cursor:pointer;white-space:nowrap}
+.seg button.on{background:#1e3a8a;color:#fff;font-weight:700}
+.sq{flex:1;min-width:160px;max-width:240px;border-radius:22px!important;margin-inline-start:auto}
+.w.tall{max-height:520px}
+th.so{cursor:pointer;user-select:none}
+.sym td.who{white-space:normal;min-width:110px}
+.tag{display:inline-block;padding:0 8px;border-radius:10px;font-size:11.5px;margin:2px 0 2px 4px}
+@media(max-width:600px){.seg{width:100%}.seg button{flex:1;padding:4px 4px}.sq{max-width:none}
+ .sym th,.sym td{padding:6px 5px;font-size:12px}.sym td.who{min-width:80px}.sym .tag{padding:0 5px}}
 </style></head><body>
 <header><div class="in"><h1>داشبورد صندوق‌های اهرمی</h1><div id="hd"></div><details id="about"><summary>درباره‌ی داده‌ها</summary><p id="abt"></p></details></div></header>
 <main>
@@ -319,51 +331,69 @@ function holdSec(fund){
  sec('s-hold','سبد سهام هر صندوق','درصد کل سهام از فیپیران (۱۰۰ منهای سپرده/نقد/اوراق/سایر). سبد کامل از گزارش ماهانه‌ی پرتفوی کدال است (آخرین ماه، تغییر نسبت به ابتدای همان ماه). تغییر روزانه فقط برای سهم‌هایی است که صندوق بیش از ۱٪ شرکت را دارد.',box);
 }
 
-function daySec(rows,day){
+let dayMode='d',daySide='',dayBy='s',dayQ='',daySort=['net',-1];
+function seg(opts,val,set){const g=E('div','seg');opts.forEach(([v,l])=>{const b=E('button',v===val?'on':'',l);b.type='button';b.onclick=()=>set(v);g.appendChild(b)});return g}
+function daySec(dRows,day){
  const days=[...new Set(D.daily.map(r=>r.date))].sort().reverse().slice(0,10);
  const fsel=$('pf').value;
  const fl=D.funds.map(r=>r.fund).filter(x=>!fsel||x===fsel);
- const byF={},byS={};
- rows.forEach(r=>{const a=Math.abs(+r.shares_m||0),v=Math.abs(+r.value_bn||0),sg_=r.side==='خرید'?1:-1;
-  const x=(byF[r.fund]||(byF[r.fund]={}));const s=x[r.symbol]||(x[r.symbol]={symbol:r.symbol,v:0,sh:0});s.v+=sg_*v;s.sh+=sg_*a;
-  const y=byS[r.symbol]||(byS[r.symbol]={symbol:r.symbol,net:0,who:[]});y.net+=sg_*v;y.who.push([r.fund,sg_*v])});
- let buy=0,sell=0,nb=0,ns=0;
- fl.forEach(fn=>{const it=Object.values(byF[fn]||{});let n=0;it.forEach(i=>{if(i.v>0)buy+=i.v;else sell+=i.v;n+=i.v});if(it.length){if(n>0)nb++;else if(n<0)ns++}});
- const box=E('div');
- const cp=E('div','cps');
- days.forEach(d=>{const b=E('button','cp'+(d===day?' on':''),d);b.onclick=()=>{$('pd').value=d;draw();$('s-day').scrollIntoView()};cp.appendChild(b)});
- const all=E('button','cp'+(!day?' on':''),'جمع همه‌ی روزها');all.onclick=()=>{$('pd').value='';draw();$('s-day').scrollIntoView()};cp.appendChild(all);
- box.appendChild(cp);
- const sm=E('div','sum');
- const kc=(c,l,v)=>{const d=E('div',c);d.appendChild(E('b',null,v));d.appendChild(E('span',null,l));sm.appendChild(d)};
- kc('sg','کل خرید صندوق‌ها (میلیارد ت)','+'+f(buy,1));kc('sr','کل فروش صندوق‌ها (میلیارد ت)',f(sell,1));
- kc('sb','خالص',(buy+sell>0?'+':'')+f(buy+sell,1));kc('sb','صندوق‌های خریدار / فروشنده',nb+' / '+ns);
- box.appendChild(sm);
- if(!rows.length){box.appendChild(E('p','m','برای این روز هیچ تغییری در سهم‌های بالای ۱٪ صندوق‌ها ثبت نشده است.'));return box}
- const sa=Object.values(byS);
- const wh=a=>a.sort((x,y)=>Math.abs(y[1])-Math.abs(x[1])).map(w=>w[0]+' '+(w[1]>0?'+':'')+f(w[1],1)).join('، ');
- const tb=sa.filter(x=>x.net>0).sort((a,b)=>b.net-a.net).slice(0,8).map(x=>({symbol:x.symbol,net:x.net,who:wh(x.who)}));
- const ts=sa.filter(x=>x.net<0).sort((a,b)=>a.net-b.net).slice(0,8).map(x=>({symbol:x.symbol,net:x.net,who:wh(x.who)}));
- const cols=[['symbol','سهم'],['net','خالص (م.ت)',sg(1)],['who','کدام صندوق‌ها (م.ت)']];
- box.appendChild(two([h3('بیشترین خرید صندوق‌ها'),table(tb,cols)],[h3('بیشترین فروش صندوق‌ها'),table(ts,cols)]));
- box.appendChild(h3('هر صندوق چی خرید و چی فروخت'));
- const g=E('div','fgrid');
- fl.forEach(fn=>{const it=Object.values(byF[fn]||{}).filter(i=>Math.abs(i.v)>=0.05||Math.abs(i.sh)>=0.005);
-  const c=E('div','fc'),h=E('div','fh');h.appendChild(E('b',null,fn));
-  const net=it.reduce((a,i)=>a+i.v,0);
-  h.appendChild(E('span','chip '+(net>0?'cg':net<0?'cr':''),it.length?'خالص '+(net>0?'+':'')+f(net,1)+' م.ت':'بدون تغییر'));c.appendChild(h);
-  const hc=D.holdings&&D.holdings[fn]?D.holdings[fn].covered_pct:null,cv=hc==null?'':' | پوشش سبد دیده‌شده: '+f(hc,1)+'٪ از ارزش صندوق';
-  if(!it.length){c.appendChild(E('p','m','تغییری در سهم‌های بالای ۱٪ ثبت نشده'+cv+(hc!=null&&hc<30?' — پوشش کم است، «بدون تغییر» قطعی نیست.':'.')));g.appendChild(c);return}
-  const nb_=it.filter(i=>i.v>0).length,ns_=it.length-nb_;
-  c.appendChild(E('p','m','خرید '+nb_+' سهم، فروش '+ns_+' سهم'+cv));
-  const w=E('div','w'),t=w.appendChild(E('table')),hr=t.insertRow();
-  ['سهم','نوع','ارزش (م.ت)','تعداد (م. سهم)'].forEach(x=>hr.appendChild(E('th',null,x)));
-  it.sort((a,b)=>(b.v>0)-(a.v>0)||Math.abs(b.v)-Math.abs(a.v)).forEach(i=>{const tr=t.insertRow();tr.style.background=i.v>0?'var(--gs)':'var(--rs)';
-   tr.insertCell().textContent=i.symbol;tr.insertCell().appendChild(E('span',i.v>0?'g':'r',i.v>0?'خرید':'فروش'));
-   tr.insertCell().appendChild(E('span','n '+(i.v>0?'g':'r'),(i.v>0?'+':'')+f(i.v,1)));
-   tr.insertCell().appendChild(E('span','n '+(i.v>0?'g':'r'),(i.sh>0?'+':'')+f(i.sh,2)))});
-  c.appendChild(w);g.appendChild(c)});
- box.appendChild(g);return box}
+ const box=E('div'),tools=E('div','tools'),body=E('div');
+ const q=E('input','sq');q.placeholder='جستجوی نماد یا صندوق';q.value=dayQ;
+ const paintTools=()=>{tools.textContent='';
+  tools.append(seg([['d','روزانه'],['w','هفتگی'],['m','از ابتدای ماه']],dayMode,v=>{dayMode=v;paintTools();paint()}),
+   seg([['','همه'],['خرید','خریدها'],['فروش','فروش‌ها']],daySide,v=>{daySide=v;paintTools();paint()}),
+   seg([['f','به تفکیک صندوق'],['s','به تفکیک نماد']],dayBy,v=>{dayBy=v;paintTools();paint()}),q)};
+ q.oninput=()=>{dayQ=q.value;paint()};
+ const paint=()=>{body.textContent='';
+  const rows=dayMode==='d'?dRows:D[dayMode==='w'?'week':'mtd'].filter(r=>!fsel||r.fund===fsel);
+  const label=dayMode==='d'?(day||'جمع همه‌ی روزها'):dayMode==='w'?'هفته‌ی اخیر: '+M.week:'از ابتدای '+M.month;
+  if(dayMode==='d'){const cp=E('div','cps');
+   days.forEach(d=>{const b=E('button','cp'+(d===day?' on':''),d);b.onclick=()=>{$('pd').value=d;draw();$('s-day').scrollIntoView()};cp.appendChild(b)});
+   const all=E('button','cp'+(!day?' on':''),'جمع همه‌ی روزها');all.onclick=()=>{$('pd').value='';draw();$('s-day').scrollIntoView()};cp.appendChild(all);body.appendChild(cp)}
+  const val=r=>(r.side==='خرید'?1:-1)*Math.abs(+r.value_bn||0),shr=r=>(r.side==='خرید'?1:-1)*Math.abs(+r.shares_m||0);
+  let buy=0,sell=0;const tf={};rows.forEach(r=>{const v=val(r);if(v>0)buy+=v;else sell+=v;tf[r.fund]=(tf[r.fund]||0)+v});
+  const nb=Object.values(tf).filter(v=>v>0).length,ns=Object.values(tf).filter(v=>v<0).length;
+  const sm=E('div','sum');
+  const kc=(c,l,v)=>{const d=E('div',c);d.appendChild(E('b',null,v));d.appendChild(E('span',null,l));sm.appendChild(d)};
+  kc('sg','کل خرید (میلیارد ت)','+'+f(buy,1));kc('sr','کل فروش (میلیارد ت)',f(sell,1));
+  kc('sb','خالص (میلیارد ت)',(buy+sell>0?'+':'')+f(buy+sell,1));kc('sb','صندوق‌های خریدار / فروشنده',nb+' / '+ns);
+  body.append(E('p','m',label),sm);
+  if(!rows.length){body.appendChild(E('p','m','برای این بازه هیچ تغییری در سهم‌های بالای ۱٪ صندوق‌ها ثبت نشده است.'));return}
+  const Q_=clean(dayQ);
+  const shown=rows.filter(r=>(!daySide||r.side===daySide)&&(!Q_||r.symbol.includes(Q_)||r.fund.includes(Q_)));
+  if(dayBy==='s'){
+   const m={};shown.forEach(r=>{const x=m[r.symbol]||(m[r.symbol]={symbol:r.symbol,net:0,by:{}});x.net+=val(r);x.by[r.fund]=(x.by[r.fund]||0)+val(r)});
+   const list=Object.values(m).map(x=>{const e=Object.entries(x.by).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));x.b=e.filter(a=>a[1]>0);x.s=e.filter(a=>a[1]<0);return x});
+   const [k,dir]=daySort;
+   list.sort((a,b)=>dir*(k==='symbol'?a.symbol.localeCompare(b.symbol,'fa'):k==='net'?a.net-b.net:a[k].length-b[k].length));
+   const w=E('div','w tall'),t=w.appendChild(E('table','sym')),h=t.insertRow();
+   [['symbol','نماد'],['net','خالص (میلیارد ت)'],['b','خریداران'],['s','فروشندگان']].forEach(([key,l])=>{const th=E('th','so',l+(k===key?(dir<0?' ↓':' ↑'):' ↕'));th.onclick=()=>{daySort=[key,k===key?-dir:(key==='symbol'?1:-1)];paint()};h.appendChild(th)});
+   list.forEach(x=>{const tr=t.insertRow();tr.insertCell().appendChild(E('b',null,x.symbol));
+    tr.insertCell().appendChild(E('span','n '+(x.net>0?'g':x.net<0?'r':''),(x.net>0?'+':'')+f(x.net,1)));
+    [['b','g'],['s','r']].forEach(([key,c])=>{const td=tr.insertCell();td.className='who '+c;
+     if(!x[key].length)td.textContent='—';else x[key].forEach(([fn,v])=>{const s=E('span','tag '+(c==='g'?'cg':'cr'),fn+' ');s.appendChild(E('span','n',(v>0?'+':'')+f(v,1)));td.appendChild(s)})})});
+   body.appendChild(list.length?w:E('p','m','موردی با این فیلتر نیست.'));return}
+  const g=E('div','fgrid');
+  fl.forEach(fn=>{const all_=rows.filter(r=>r.fund===fn),by={};
+   shown.filter(r=>r.fund===fn).forEach(r=>{const s=by[r.symbol]||(by[r.symbol]={symbol:r.symbol,v:0,sh:0});s.v+=val(r);s.sh+=shr(r)});
+   const it=Object.values(by).filter(i=>Math.abs(i.v)>=0.05||Math.abs(i.sh)>=0.005);
+   if((Q_||daySide)&&!it.length)return;
+   const c=E('div','fc'),h=E('div','fh');h.appendChild(E('b',null,fn));
+   const net=all_.reduce((a,r)=>a+val(r),0);
+   h.appendChild(E('span','chip '+(net>0?'cg':net<0?'cr':''),all_.length?'خالص '+(net>0?'+':'')+f(net,1)+' م.ت':'بدون تغییر'));c.appendChild(h);
+   const hc=D.holdings&&D.holdings[fn]?D.holdings[fn].covered_pct:null,cv=hc==null?'':' | پوشش سبد دیده‌شده: '+f(hc,1)+'٪ از ارزش صندوق';
+   if(!it.length){c.appendChild(E('p','m','تغییری در سهم‌های بالای ۱٪ ثبت نشده'+cv+(hc!=null&&hc<30?' — پوشش کم است، «بدون تغییر» قطعی نیست.':'.')));g.appendChild(c);return}
+   const nb_=it.filter(i=>i.v>0).length;
+   c.appendChild(E('p','m',(daySide==='خرید'?'خرید '+nb_+' سهم':daySide==='فروش'?'فروش '+(it.length-nb_)+' سهم':'خرید '+nb_+' سهم، فروش '+(it.length-nb_)+' سهم')+cv));
+   const w=E('div','w'),t=w.appendChild(E('table')),hr=t.insertRow();
+   ['سهم','نوع','ارزش (م.ت)','تعداد (م. سهم)'].forEach(x=>hr.appendChild(E('th',null,x)));
+   it.sort((a,b)=>(b.v>0)-(a.v>0)||Math.abs(b.v)-Math.abs(a.v)).forEach(i=>{const tr=t.insertRow();tr.style.background=i.v>0?'var(--gs)':'var(--rs)';
+    tr.insertCell().textContent=i.symbol;tr.insertCell().appendChild(E('span',i.v>0?'g':'r',i.v>0?'خرید':'فروش'));
+    tr.insertCell().appendChild(E('span','n '+(i.v>0?'g':'r'),(i.v>0?'+':'')+f(i.v,1)));
+    tr.insertCell().appendChild(E('span','n '+(i.v>0?'g':'r'),(i.sh>0?'+':'')+f(i.sh,2)))});
+   c.appendChild(w);g.appendChild(c)});
+  body.appendChild(g.children.length?g:E('p','m','موردی با این فیلتر نیست.'))};
+ paintTools();paint();box.append(tools,body);return box}
 function draw(){
  const fund=$('pf').value,st=clean($('ps').value),dsel=$('pd').value;
  const F=id=>D[id].filter(r=>(!fund||r.fund===fund)&&(!st||r.symbol===st)&&(id!=='daily'||!dsel||r.date===dsel));
@@ -390,7 +420,7 @@ function draw(){
  if(st){const byDay=grp(S('daily'),r=>r.date,r=>r.date).sort((a,b)=>a.label.localeCompare(b.label));
   sec('s-trend','روند روزانه‌ی '+st,'خالص خرید و فروش همه‌ی صندوق‌ها در هر روز (میلیارد تومان).',bars(byDay,LEG))}
  if(st)period('s-day','روزانه'+(dsel?' — '+dsel:''),one+' تاریخ هر ردیف = روز معاملاتی خرید/فروش.',dr,st);
- else{sec('s-day','وضعیت روز'+(dsel?' — '+dsel:' — جمع همه‌ی روزها'),one+' تاریخ = روز معاملاتی که صندوق در آن خرید یا فروش کرده (یک روز تأخیر گزارش). سبز = خرید، قرمز = فروش؛ ارزش‌ها میلیارد تومان.',daySec(dr,dsel));
+ else{sec('s-day','خرید و فروش سهام صندوق‌ها',one+' تاریخ = روز معاملاتی که صندوق در آن خرید یا فروش کرده (یک روز تأخیر گزارش). سبز = خرید، قرمز = فروش؛ ارزش‌ها میلیارد تومان.',daySec(dr,dsel));
   period('s-day2','نمودار و جدول جمع روزانه',one,dr,st)}
  period('s-week','هفته‌ی اخیر',M.week+' — تغییرهای بزرگ ممکن است معامله‌ی بلوکی یا انتقال باشد.',F('week'),st);
  period('s-mtd','از ابتدای '+M.month,'',F('mtd'),st);
